@@ -38,6 +38,19 @@
       </button>
       <p v-if="error" class="err">{{ error }}</p>
 
+      <section v-if="quality" class="quality" aria-live="polite">
+        <h2>双面照片质检</h2>
+        <p class="hint-sub">请将钱币置于画面中央。以下数值反映拍摄条件，不代表品相或真伪。</p>
+        <div class="quality-grid">
+          <article v-for="(label, side) in { front: '正面', back: '反面' }" :key="side">
+            <strong>{{ label }}</strong> · {{ quality[side].width }} × {{ quality[side].height }}
+            <p>中心亮度 {{ quality[side].brightness }} / 255 · 纹理强度 {{ quality[side].detail }}</p>
+            <p v-for="issue in quality[side].issues" :key="issue" class="tip">{{ issue }}</p>
+            <span v-if="!quality[side].issues.length">未触发单图重拍提示</span>
+          </article>
+        </div>
+      </section>
+
       <section v-if="result" class="result">
         <div class="verdict" :class="riskClass">
           <div class="verdict-main">
@@ -88,6 +101,7 @@ const variety = ref('')
 const loading = ref(false)
 const error = ref('')
 const result = ref(null)
+const quality = ref(null)
 const caps = ref(null)
 
 const modelReady = computed(() => Boolean(caps.value?.model?.ready))
@@ -121,6 +135,9 @@ function setFile(n, file) {
     return
   }
   error.value = ''
+  if (loading.value) return
+  result.value = null
+  quality.value = null
   const reader = new FileReader()
   reader.onload = (ev) => {
     if (n === 1) { file1.value = file; preview1.value = ev.target.result }
@@ -147,8 +164,10 @@ async function submit() {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 60000,
     })
+    quality.value = data.quality
     result.value = data
   } catch (e) {
+    quality.value = e.response?.data?.quality
     error.value = e.response?.data?.message || '分析失败，请稍后重试'
   } finally {
     loading.value = false
@@ -157,6 +176,11 @@ async function submit() {
 </script>
 
 <style scoped>
+.quality { margin: 24px 0; }
+.quality h2 { font-size: 18px; }
+.quality-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 12px; }
+.quality article { background: #f4f7f6; padding: 16px; border-radius: 10px; font-size: 14px; color: #304c46; }
+.quality .tip { color: #925200; }
 .auth-page { padding: 32px 0 64px; }
 .head h1 { font-size: 26px; margin: 0 0 6px; }
 .head .sub { color: #666; margin: 0 0 10px; }

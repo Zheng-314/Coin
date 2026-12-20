@@ -38,14 +38,15 @@ def load_models():
         logger.error(f"onnxruntime 导入失败: {e}")
 
     # 检查YOLO
-    YOLO = get_yolo()
-    if YOLO is None:
+    has_weights = any(os.path.isfile(p) for p in (YOLO_MODEL_PATH_1, YOLO_MODEL_PATH_2))
+    YOLO = get_yolo() if has_weights else None
+    if has_weights and YOLO is None:
         predict_model_errors.append("ultralytics 导入失败，将跳过 YOLO 预处理")
         logger.warning("YOLO 不可用，将跳过 YOLO 预处理")
 
     # 加载YOLO模型1
     try:
-        if YOLO is None:
+        if YOLO is None and has_weights:
             raise RuntimeError("YOLO 不可用")
         if os.path.exists(YOLO_MODEL_PATH_1):
             yolo_model1 = YOLO(YOLO_MODEL_PATH_1)
@@ -59,7 +60,7 @@ def load_models():
 
     # 加载YOLO模型2
     try:
-        if YOLO is None:
+        if YOLO is None and has_weights:
             raise RuntimeError("YOLO 不可用")
         if os.path.exists(YOLO_MODEL_PATH_2):
             yolo_model2 = YOLO(YOLO_MODEL_PATH_2)

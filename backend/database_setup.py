@@ -1,9 +1,9 @@
 import sqlite3
-import bcrypt
+
 
 # 连接数据库
-def setup_database():
-    conn = sqlite3.connect('instance/user.db')
+def setup_database(path='instance/user.db'):
+    conn = sqlite3.connect(path)
     cursor = conn.cursor()
     print("Connected to the database")
     
@@ -57,16 +57,6 @@ def setup_database():
     );
     """)
 
-    # 创建默认管理员账户
-    cursor.execute("SELECT * FROM users WHERE username = ?",("admin",))
-
-    if cursor.fetchone() is None:
-        salt = bcrypt.gensalt()
-        hashed_password = bcrypt.hashpw("admin".encode('utf-8'),salt)
-        cursor.execute("INSERT INTO users (username,password,userRole) VALUES(?,?,?)",
-        ("admin",hashed_password.decode('utf-8'),"admin"))
-        print("Admin user created.")
-    
     conn.commit()
     conn.close()
 

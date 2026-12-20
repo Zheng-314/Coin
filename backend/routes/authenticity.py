@@ -41,7 +41,12 @@ def _read_image(file_storage):
         return None, "图片文件过大，请上传 10MB 以内的图片"
 
     data = np.frombuffer(file_storage.read(), np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if not data.size:
+        return None, "图片文件为空"
+    try:
+        img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    except cv2.error:
+        img = None
     if img is None:
         return None, "图片无法解析，请更换清晰图片后重试"
     return img, None

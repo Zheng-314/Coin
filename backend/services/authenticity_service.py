@@ -34,6 +34,8 @@ from pathlib import Path
 
 import numpy as np
 
+from services.photo_quality import inspect_pair
+
 logger = logging.getLogger("services.authenticity")
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -195,10 +197,15 @@ def check(img_front: np.ndarray, img_back: np.ndarray, variety: str | None = Non
             "checks": [],
         }
 
+    quality = inspect_pair(img_front, img_back)
+    if quality["duplicate"]:
+        return dict(status="rejected", quality=quality, checks=[],
+                    message="两张照片完全相同，请分别上传钱币正面和反面。")
     status = model_status()
     result = run_model(img_front, img_back)
 
     payload = {
+        "quality": quality,
         "variety": variety,
         "checks": build_checks(variety),
         "model": status,

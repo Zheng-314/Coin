@@ -144,8 +144,8 @@ def to_artifact_view(item):
         'category': text_data.get('category', ''),
         'title': text_data.get('title', ''),
         'text_data': text_data,
-        'year': extract_year(text_data.get('title', '')),
-        'dynasty': extract_dynasty(text_data.get('title', '')),
-        'province': extract_province(text_data.get('title', '')),
-        'grade': extract_grade(text_data.get('title', ''))
+        'year': text_data.get('year') or extract_year(text_data.get('title', '')),
+        'dynasty': text_data.get('dynasty') or extract_dynasty(text_data.get('title', '')),
+        'province': text_data.get('province') or extract_province(text_data.get('title', '')),
+        'grade': text_data.get('grade') or extract_grade(text_data.get('title', ''))
     }
