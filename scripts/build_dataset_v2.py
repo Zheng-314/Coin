@@ -3,7 +3,7 @@ import os, sys, csv, json
 from pathlib import Path
 from collections import Counter
 
-import cv2, numpy as np
+import cv2
 from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -166,50 +166,11 @@ with open(OUT_DIR / "labels.csv", "w", encoding="utf-8", newline="") as f:
         writer.writerow(row)
 
 # ============================================================
-# 6. 分层划分 70/15/15
-# ============================================================
-rng = np.random.RandomState(42)
-y = [r[2] for r in cropped]
-class_counts = Counter(y)
-valid_classes = {c for c, n in class_counts.items() if n >= 3}
-valid_indices = [i for i in range(len(y)) if y[i] in valid_classes]
-valid_labels = [y[i] for i in valid_indices]
+# Shared deterministic train / validation / test split, with rare labels held aside.
+if __package__:
+    from .variety_split import write_splits
+else:
+    from variety_split import write_splits
 
-indices = list(range(len(valid_labels)))
-
-
-def stratified_split(labels_list, test_ratio):
-    unique = list(set(labels_list))
-    train_idx, test_idx = [], []
-    idx_by_label = {lbl: [i for i in range(len(labels_list)) if labels_list[i] == lbl] for lbl in unique}
-    for lbl in unique:
-        lbl_idx = idx_by_label[lbl]
-        rng.shuffle(lbl_idx)
-        n_test = max(1, int(len(lbl_idx) * test_ratio))
-        test_idx.extend(lbl_idx[:n_test])
-        train_idx.extend(lbl_idx[n_test:])
-    rng.shuffle(train_idx)
-    rng.shuffle(test_idx)
-    return train_idx, test_idx
-
-
-train, temp = stratified_split(valid_labels, 0.3)
-temp_labels_sub = [valid_labels[i] for i in temp]
-val, test = stratified_split(temp_labels_sub, 0.5)
-
-for split_name, split_indices in [("train", train), ("val", val), ("test", test)]:
-    out_file = SPLIT_DIR / f"{split_name}.csv"
-    with open(out_file, "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["front_img", "back_img", "class_id"])
-        for i in split_indices:
-            orig_idx = valid_indices[i]
-            r = cropped[orig_idx]
-            writer.writerow([r[0], r[1], r[2]])
-    print(f"  {split_name}: {len(split_indices)} 对")
-
-n_classes = len(set(r[2] for r in cropped))
-print(f"\n=== 完成 ===")
-print(f"总图片对: {len(cropped)}")
-print(f"类别数: {n_classes}/{len(CLASS_LIST)}")
-print(f"跳过(检测失败): {n_skipped}")
+for name, values in write_splits(cropped, SPLIT_DIR).items():
+    print(f"{name}: {len(values)}")

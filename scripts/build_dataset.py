@@ -3,23 +3,8 @@ import os, sys, csv, json, shutil
 from pathlib import Path
 from collections import Counter
 
-import cv2, numpy as np
+import cv2
 from ultralytics import YOLO
-
-def stratified_split(items, labels, test_size, random_state=42):
-    """手动分层划分，不依赖 sklearn"""
-    rng = np.random.RandomState(random_state)
-    unique_labels = list(set(labels))
-    train_idx, test_idx = [], []
-    for lbl in unique_labels:
-        lbl_indices = [i for i in range(len(items)) if labels[i] == lbl]
-        rng.shuffle(lbl_indices)
-        n_test = max(1, int(len(lbl_indices) * test_size))
-        test_idx.extend(lbl_indices[:n_test])
-        train_idx.extend(lbl_indices[n_test:])
-    rng.shuffle(train_idx)
-    rng.shuffle(test_idx)
-    return train_idx, test_idx
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -197,48 +182,11 @@ with open(label_csv, "w", encoding="utf-8", newline="") as f:
 print(f"标签文件: {label_csv}")
 
 # ============================================================
-# 5. 7:2:1 分层划分
-# ============================================================
-X = list(range(len(cropped)))
-y = [r[2] for r in cropped]  # class_id
+# Shared deterministic train / validation / test split, with rare labels held aside.
+if __package__:
+    from .variety_split import write_splits
+else:
+    from variety_split import write_splits
 
-# 过滤样本数<3的类
-min_samples = 3
-y = [r[2] for r in cropped]  # class_id 列表
-class_counts = Counter(y)
-valid_classes = {c for c, n in class_counts.items() if n >= min_samples}
-valid_items = [r for r in cropped if r[2] in valid_classes]
-valid_labels = [r[2] for r in valid_items]
-
-# 70% train, 15% val, 15% test
-train_local_idx, temp_local_idx = stratified_split(valid_items, valid_labels, test_size=0.3, random_state=42)
-temp_labels = [valid_labels[i] for i in temp_local_idx]
-temp_items = [valid_items[i] for i in temp_local_idx]
-val_local_idx, test_local_idx = stratified_split(temp_items, temp_labels, test_size=0.5, random_state=42)
-
-# 映射回 cropped 的索引
-train_idx = [cropped.index(valid_items[i]) for i in train_local_idx]
-val_idx = [cropped.index(valid_items[i]) for i in val_local_idx]
-test_idx = [cropped.index(valid_items[i]) for i in test_local_idx]
-
-for split_name, indices in [("train", train_idx), ("val", val_idx), ("test", test_idx)]:
-    split_csv = SPLIT_DIR / f"{split_name}.csv"
-    with open(split_csv, "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        writer.writerow(["front_img", "back_img", "class_id"])
-        for idx in indices:
-            r = cropped[idx]
-            writer.writerow([r[0], r[1], r[2]])
-    print(f"{split_name}: {len(indices)} 对 → {split_csv}")
-
-# ============================================================
-# 6. 统计报告
-# ============================================================
-print(f"\n=== 数据集统计 ===")
-print(f"总图片对: {len(cropped)}")
-print(f"类别数: {len(set(r[2] for r in cropped))}")
-print(f"训练/验证/测试: {len(train_idx)}/{len(val_idx)}/{len(test_idx)}")
-print(f"输出目录: {OUT_DIR}")
-print(f"  crops/  : 裁剪图片")
-print(f"  labels.csv : 完整标签")
-print(f"  splits/ : train.csv / val.csv / test.csv")
+for name, values in write_splits(cropped, SPLIT_DIR).items():
+    print(f"{name}: {len(values)}")

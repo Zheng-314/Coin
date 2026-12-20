@@ -2,6 +2,9 @@
 import os
 import sys
 import pytest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 # 确保 backend 在 sys.path 中
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -10,6 +13,26 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from dotenv import load_dotenv
 
 load_dotenv()
+os.environ.setdefault("SECRET_KEY", "test-secret-key")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_catalog(tmp_path_factory):
+    """Avoid writing test users to a real project database."""
+    import sqlite3
+    import config
+    from database_setup import setup_database
+    from init_local import ROOT, seed_catalog
+
+    folder = tmp_path_factory.mktemp("coin")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(config, "ITEM_DB_PATH", str(folder / "item.db"))
+        mp.setattr(config, "USER_DB_PATH", str(folder / "user.db"))
+        setup_database(config.USER_DB_PATH)
+        with sqlite3.connect(config.ITEM_DB_PATH) as db:
+            with (ROOT / "data" / "metadata.csv").open(encoding="utf-8-sig") as stream:
+                seed_catalog(db, stream)
+        yield
 
 
 @pytest.fixture

@@ -1,0 +1,22 @@
+{
+  "rows": 6076,
+  "classes": 31,
+  "sizes": {
+    "train": 4258,
+    "val": 907,
+    "test": 903
+  },
+  "coverage": {
+    "train": 25,
+    "val": 21,
+    "test": 21
+  },
+  "overlaps": {
+    "train_val": 614,
+    "train_test": 629,
+    "val_test": 0
+  },
+  "repeated": 1243,
+  "missing": 1251,
+  "unexpected": 0
+}
