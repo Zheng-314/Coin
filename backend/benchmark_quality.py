@@ -9,20 +9,23 @@ import numpy as np
 from services.photo_quality import inspect_pair, inspect_photo
 
 
+def variants_for(image):
+    small = cv2.resize(image, (640, 640), interpolation=cv2.INTER_AREA)
+    return {
+        "original": image,
+        "dark": cv2.convertScaleAbs(small, alpha=0.15),
+        "bright": cv2.convertScaleAbs(small, alpha=0.15, beta=215),
+        "blur": cv2.GaussianBlur(small, (21, 21), 6),
+        "thumbnail": cv2.resize(small, (128, 128)),
+    }
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     images = [cv2.imdecode(np.fromfile(root / "img" / f"{i}.jpg", np.uint8),
                            cv2.IMREAD_COLOR) for i in range(2)]
     for index, image in enumerate(images):
-        small = cv2.resize(image, (640, 640), interpolation=cv2.INTER_AREA)
-        variants = {
-            "original": image,
-            "dark": cv2.convertScaleAbs(small, alpha=0.15),
-            "bright": cv2.convertScaleAbs(small, alpha=0.15, beta=215),
-            "blur": cv2.GaussianBlur(small, (21, 21), 6),
-            "thumbnail": cv2.resize(small, (128, 128)),
-        }
-        for label, variant in variants.items():
+        for label, variant in variants_for(image).items():
             print(index, label, inspect_photo(variant))
     inspect_pair(*images)
     durations = []

@@ -32,3 +32,7 @@ class TestArtifacts:
         data = resp.json
         assert "nodes" in data
         assert "edges" in data
+        assert data["source"] in {"neo4j", "parquet", "catalog"}
+        if data["source"] == "catalog":
+            assert data["edges"] == []
+            assert all(node["degree"] == 0 for node in data["nodes"])

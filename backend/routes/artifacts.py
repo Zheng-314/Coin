@@ -199,7 +199,7 @@ def get_kg_graph():
         from config import NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD
         from neo4j import GraphDatabase
         driver = GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USER, NEO4J_PASSWORD))
-        with driver.session() as session:
+        with driver, driver.session() as session:
             # 按 rank 排序取最重要的边
             result = session.run(
                 """
@@ -255,9 +255,8 @@ def get_kg_graph():
                     'weight': rel_weight,
                     'rank': rel_rank,
                 })
-        driver.close()
         logger.info(f"Neo4j 图谱查询完成：{len(nodes_map)} 节点，{len(edges)} 边")
-        return jsonify({'nodes': list(nodes_map.values()), 'edges': edges})
+        return jsonify({'source': 'neo4j', 'nodes': list(nodes_map.values()), 'edges': edges})
     except Exception as e:
         logger.warning(f"Neo4j图谱读取失败，降级到 parquet/SQLite: {e}")
 
@@ -301,7 +300,7 @@ def get_kg_graph():
                 })
 
             logger.info(f"Parquet 降级读取完成：{len(nodes)} 节点，{len(edges)} 边")
-            return jsonify({'nodes': nodes, 'edges': edges})
+            return jsonify({'source': 'parquet', 'nodes': nodes, 'edges': edges})
     except Exception as e2:
         logger.warning(f"Parquet 降级也失败，回退到 SQLite: {e2}")
 
@@ -310,8 +309,7 @@ def get_kg_graph():
         rows = conn.execute("SELECT pid, text FROM item LIMIT ?", (min(limit, 100),)).fetchall()
 
     formatted_nodes = []
-    edges = []
-    for i, node in enumerate(rows):
+    for node in rows:
         try:
             text_data = json.loads(node['text'])
             title = text_data.get('title', f'Item {node["pid"]}')
@@ -327,16 +325,7 @@ def get_kg_graph():
             'label': title[:40],
             'type': node_type,
             'description': dynasty,
-            'degree': 1
+            'degree': 0
         })
-        if i > 0:
-            edges.append({
-                'from': rows[i - 1]['pid'],
-                'to': node['pid'],
-                'label': '相关条目',
-                'description': '',
-                'weight': 1.0,
-                'rank': 0
-            })
-
-    return jsonify({'nodes': formatted_nodes, 'edges': edges})
+    # Neighboring catalog rows are not evidence of a knowledge-graph relation.
+    return jsonify({'source': 'catalog', 'nodes': formatted_nodes, 'edges': []})

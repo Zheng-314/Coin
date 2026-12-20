@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数鉴古钱 · 实验回放</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1150px;background:#f7f5ef;color:#183b36;font:16px/1.65 "Microsoft YaHei",sans-serif;padding:3vw}header,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{justify-content:space-between;border-bottom:2px solid;padding-bottom:15px}b,h1,h2{font-family:SimSun,serif}b{font-size:26px}h1{font-size:clamp(27px,4vw,46px);margin:30px 0 8px}p{margin:6px 0 18px}small,footer{color:#536864}button,select{font:inherit;border:1px solid #b4c5bd;background:transparent;border-radius:5px;padding:7px 14px;cursor:pointer;color:inherit}button[aria-pressed=true]{background:#153e36;color:white}button:hover{border-color:#a05832}.grid{margin:24px 0;display:grid;grid-template-columns:1fr 1fr;gap:4vw;align-items:center}img{display:block;width:100%;max-height:410px;object-fit:contain;background:#e9e6dd}strong{color:#994525;font-size:24px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:12px 7px;border-bottom:1px solid #ccd4cc}td:first-child,th:first-child{text-align:left}thead{background:#e5eae2}footer{border-top:1px solid;padding:15px 0;margin-top:24px;font-size:14px}section{overflow-x:auto}.k{color:#994525;font-weight:bold}#classes{font-size:14px;min-width:610px}@media(max-width:700px){.grid{grid-template-columns:1fr}button{font-size:14px;padding:6px 10px}body{padding:18px}}
+</style>
+<header><b>数鉴古钱　<small>实验回放</small></b><nav><button>01　照片质检</button><button>02　划分复核</button><button>03　类别明细</button></nav></header>
+<section><h1>这张照片需要重拍吗？</h1><p>选择一张样图，比较处理前后的亮度和纹理。照片为预览，指标取自压缩预览前的原始计算。</p>
+<div class="controls"><select aria-label="样图"><option>样图 A</option><option>样图 B</option></select><button>原图</button><button>偏暗</button><button>过亮</button><button>模糊</button><button>低分辨率</button></div>
+<div class="grid"><img alt="钱币实测样图"><div aria-live="polite"><strong id="advice"></strong><table><thead><tr><th>质检指标</th><th>原图</th><th>当前</th></tr></thead><tbody id="stats"></tbody></table><p><small>中心亮度低于 40 或高于 220、拉普拉斯方差低于 30、短边小于 224 像素时提示重拍。阈值尚待更多设备验证。</small></p></div></div></section>
+<section hidden><h1>同一枚钱币，只进入一组</h1><p>31 类版别清单按正反面文件名前缀核对编号。旧版在第二次划分时错误使用了临时列表的行号。</p>
+<table><thead><tr><th>复核项目</th><th>旧版 c74b73f</th><th>修复后</th></tr></thead><tbody id="checks"></tbody></table><p id="summary"></p><p>编号互斥不能排除不同编号对应同一实物。尚未用新划分重训，也未验证 Coin-50。</p></section>
+<section hidden><h1>哪些版别需要补采？</h1><p>每行代表一个目录标签。少于 3 对的类别单独保留，等待补采和人工复核。</p><label><input type="checkbox"> 仅看待补采类别</label>
+<table id="classes"><thead><tr><th>编号与版别</th><th>总数</th><th>训练</th><th>验证</th><th>测试</th><th>暂存</th></tr></thead><tbody></tbody></table></section>
+<footer>深圳大学　·　省级创新训练项目　 /　离线实验回放，仅展示已保存的实测结果，不提供真伪结论。</footer>
+<script>
+const data=__PAYLOAD__, $=q=>document.querySelector(q)
+function group(q,fn){const buttons=[...document.querySelectorAll(q+' button')];function pick(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));fn(i)}buttons.forEach((b,i)=>b.onclick=()=>pick(i));pick(0)}
+function table(q,rows){const body=$(q);body.replaceChildren();for(const row of rows){let tr=body.insertRow();for(const v of row)tr.insertCell().textContent=v}}
+group('nav',i=>document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j))
+let mode=0
+function show(i){mode=i;let side=data.photos[$('select').selectedIndex],x=side[i];$('img').src='data:image/jpeg;base64,'+x.src;$('#advice').textContent=x.issues.join('。')||'未触发重拍提示';table('#stats',[['短边 / 像素',side[0].width,x.width],['中心亮度',side[0].brightness,x.brightness],['纹理强度',side[0].detail,x.detail]])}
+group('.controls',show);$('select').onchange=()=>show(mode)
+const a=data.old,b=data.current
+table('#checks',[['训练与测试重叠编号',a.overlaps.train_test,b.overlaps.train_test],['训练与验证重叠编号',a.overlaps.train_val,b.overlaps.train_val],['验证与测试重叠编号',a.overlaps.val_test,b.overlaps.val_test],['未分配且未暂存',a.missing,b.missing],['测试覆盖类别',a.coverage.test,b.coverage.test]])
+$('#summary').textContent='共 '+b.rows+' 对，其中训练 '+b.sizes.train+' 对、验证 '+b.sizes.val+' 对、测试 '+b.sizes.test+' 对，另有 '+b.sizes.reserve+' 对暂存。'
+function refresh(){table('#classes tbody',data.rows.filter(r=>!$('input').checked||r[6]).map(([id,name,...v])=>[id+' · '+name.replace('机制银币 > ','').replaceAll(' > ',' / '),...v]))}
+$('input').onchange=refresh;refresh()
+</script></html>
